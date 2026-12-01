@@ -2010,6 +2010,27 @@ describe('hci-socket gatt', () => {
 
       assert.calledOnceWithExactly(callback, address, serviceUuid, characteristic.uuid, false);
     });
+
+    it('queue and event with a 1 byte value', () => {
+      const writeRequest = sinon.spy();
+      const callback = sinon.stub();
+
+      gatt.writeRequest = writeRequest;
+      gatt.on('broadcast', callback);
+      gatt.broadcast(serviceUuid, characteristic.uuid, true);
+
+      const data = Buffer.from([9, 3, 3, 4, 4]);
+      gatt._queueCommand.getCall(0).callArgWith(1, data);
+
+      const writeData = Buffer.from([19, 2, 3, 4]);
+      gatt._queueCommand.getCall(1).callArgWith(1, writeData);
+
+      assert.callCount(gatt._queueCommand, 2);
+      assert.calledOnceWithExactly(gatt.readByTypeRequest, characteristic.startHandle, characteristic.endHandle, 10499);
+      assert.calledOnceWithExactly(writeRequest, 1027, Buffer.from([5, 0]), false);
+
+      assert.calledOnceWithExactly(callback, address, serviceUuid, characteristic.uuid, true);
+    });
   });
 
   describe('notify', () => {
@@ -2091,6 +2112,25 @@ describe('hci-socket gatt', () => {
       assert.calledOnceWithExactly(gatt.readByTypeRequest, characteristic.startHandle, characteristic.endHandle, 10498);
       assert.callCount(gatt._queueCommand, 2);
       assert.calledOnceWithExactly(gatt.writeRequest, 770, Buffer.from([4, 5]), false);
+      assert.calledOnceWithExactly(callback, address, serviceUuid, characteristic.uuid, true);
+    });
+
+    it('should emit event with a 1 byte value', () => {
+      characteristic.properties = 0x10;
+      const callback = sinon.spy();
+
+      gatt.on('notify', callback);
+      gatt.writeRequest = sinon.spy();
+      gatt.notify(serviceUuid, characteristic.uuid, true);
+
+      const data = Buffer.from([9, 3, 2, 3, 0]);
+      gatt._queueCommand.callArgWith(1, data);
+      const eventData = Buffer.from([19]);
+      gatt._queueCommand.getCall(1).callArgWith(1, eventData);
+
+      assert.calledOnceWithExactly(gatt.readByTypeRequest, characteristic.startHandle, characteristic.endHandle, 10498);
+      assert.callCount(gatt._queueCommand, 2);
+      assert.calledOnceWithExactly(gatt.writeRequest, 770, Buffer.from([1, 0]), false);
       assert.calledOnceWithExactly(callback, address, serviceUuid, characteristic.uuid, true);
     });
   });
