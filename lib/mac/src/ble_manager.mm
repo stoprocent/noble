@@ -65,6 +65,12 @@
         }];
     }
 
+    // Below poweredOff (e.g. resetting, when bluetoothd restarts) CoreBluetooth invalidates every
+    // CBPeripheral, they have to be retrieved again. Connecting a stale one never calls back.
+    if (central.state < CBManagerStatePoweredOff) {
+        [self.peripherals removeAllObjects];
+    }
+
     self.lastState = central.state;
     auto state = stateToString(central.state);
     emit.RadioState(state);
